@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AR Viewer — Оценка качества .GLB модели</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      height: 100vh;
+    }
+    @media (max-width: 860px) {
+      body { grid-template-columns: 1fr; grid-template-rows: 62vh auto; height: auto; }
+    }
+    .viewer-wrap {
+      position: relative;
+      background: radial-gradient(circle at top, #1e293b, #090d16);
+      min-height: 360px;
+    }
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      --poster-color: transparent;
+    }
+    .ar-btn {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+    }
+    .sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    h1 { font-size: 1.15rem; }
+    .sub { font-size: 0.85rem; color: var(--muted); }
+    .control { display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    select, button.secondary {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .metrics {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+    }
+    .checklist label {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      font-size: 0.82rem;
+      margin-bottom: 8px;
+      color: #cbd5e1;
+    }
+    .score-box {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="viewer-wrap">
+    <!-- Замените src="model.glb" на путь к вашей модели -->
+    <model-viewer
+      id="mv"
+      src="model.glb"
+      alt="3D модель для проверки качества в AR"
+      ar
+      ar-modes="webxr scene-viewer quick-look"
+      ar-scale="auto"
+      camera-controls
+      auto-rotate
+      shadow-intensity="1"
+      environment-image="neutral"
+      exposure="1"
+    >
+      <button slot="ar-button" class="ar-btn">Открыть в AR</button>
+    </model-viewer>
+  </div>
+
+  <aside class="sidebar">
+    <div>
+      <h1>AR Quality Inspector</h1>
+      <p class="sub">Проверка отображения и качества .GLB модели</p>
+    </div>
+
+    <div class="control">
+      <label>Загрузить локальный .GLB для теста:</label>
+      <input type="file" id="fileInput" accept=".glb,.gltf" />
+    </div>
+
+    <div class="control">
+      <label>Экспозиция (освещение): <span id="expVal">1.0</span></label>
+      <input type="range" id="exposure" min="0.2" max="2.5" step="0.1" value="1" />
+    </div>
+
+    <div class="control">
+      <label>Интенсивность тени: <span id="shadowVal">1.0</span></label>
+      <input type="range" id="shadow" min="0" max="2" step="0.1" value="1" />
+    </div>
+
+    <div class="control">
+      <label>Режим масштаба в AR:</label>
+      <select id="arScale">
+        <option value="auto" selected>auto (по реальному размеру)</option>
+        <option value="fixed">fixed (фиксированный масштаб)</option>
+      </select>
+    </div>
+
+    <button class="secondary" id="resetCam">Сбросить камеру</button>
+
+    <div class="metrics" id="metrics">
+      Загрузка метаданных модели...
+    </div>
+
+    <div class="checklist">
+      <div class="score-box" id="scoreText">Оценка чек-листа: 0 / 8</div>
+      <br />
+      <label><input type="checkbox" class="chk" /> Масштаб соответствует реальным метрам</label>
+      <label><input type="checkbox" class="chk" /> Pivot / центр стоит на полу (y = 0)</label>
+      <label><input type="checkbox" class="chk" /> Нет дыр и вывернутых нормалей</label>
+      <label><input type="checkbox" class="chk" /> PBR-карты (Albedo/Roughness/Metallic) верны</label>
+      <label><input type="checkbox" class="chk" /> Текстуры четкие, без сильного мыла</label>
+      <label><input type="checkbox" class="chk" /> Плавный FPS на смартфоне без лагов</label>
+      <label><input type="checkbox" class="chk" /> Размер файла оптимален для сети</label>
+      <label><input type="checkbox" class="chk" /> Тень и контакт с поверхностью выглядят натурально</label>
+    </div>
+  </aside>
+
+  <script>
+    const mv = document.getElementById('mv');
+    const fileInput = document.getElementById('fileInput');
+    const exposure = document.getElementById('exposure');
+    const shadow = document.getElementById('shadow');
+    const arScale = document.getElementById('arScale');
+    const metrics = document.getElementById('metrics');
+    const chks = [...document.querySelectorAll('.chk')];
+    const scoreText = document.getElementById('scoreText');
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      mv.src = url;
+      metrics.textContent = `Файл: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} МБ)`;
+    });
+
+    exposure.addEventListener('input', () => {
+      mv.exposure = exposure.value;
+      document.getElementById('expVal').textContent = Number(exposure.value).toFixed(1);
+    });
+
+    shadow.addEventListener('input', () => {
+      mv.shadowIntensity = shadow.value;
+      document.getElementById('shadowVal').textContent = Number(shadow.value).toFixed(1);
+    });
+
+    arScale.addEventListener('change', () => {
+      mv.setAttribute('ar-scale', arScale.value);
+    });
+
+    document.getElementById('resetCam').addEventListener('click', () => {
+      mv.cameraOrbit = 'auto auto auto';
+      mv.fieldOfView = 'auto';
+    });
+
+    mv.addEventListener('load', () => {
+      const dim = mv.getDimensions();
+      const anims = mv.availableAnimations || [];
+      metrics.innerHTML = `
+        <strong>Габариты (м):</strong> ${dim.x.toFixed(2)} × ${dim.y.toFixed(2)} × ${dim.z.toFixed(2)}<br />
+        <strong>Анимации:</strong> ${anims.length ? anims.join(', ') : 'нет'}
+      `;
+    });
+
+    function updateScore() {
+      const count = chks.filter(c => c.checked).length;
+      scoreText.textContent = `Оценка чек-листа: ${count} / 8`;
+    }
+    chks.forEach(c => c.addEventListener('change', updateScore));
+  </script>
+</body>
+</html>
